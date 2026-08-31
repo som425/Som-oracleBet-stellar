@@ -106,7 +106,14 @@ export function MarketDetail({
   const handlePlaceBet = async () => {
     // When the user already holds a position, they can ONLY add to their existing
     // outcome (the contract rejects switching). Resolve that outcome here.
-    const outcome = userBet ? userBet.outcome : selectedOutcome;
+    const rawOutcome = userBet ? userBet.outcome : selectedOutcome;
+    // Guard against null OR undefined (and any non-integer) — an invalid outcome
+    // serializes as SCV_VOID, which traps the contract's u32 deserialization
+    // ("UnreachableCodeReached").
+    const outcome =
+      typeof rawOutcome === "number" && Number.isInteger(rawOutcome) && rawOutcome >= 0
+        ? rawOutcome
+        : null;
     if (!userAddress || outcome === null || !betAmount) return;
 
     // A user may add to their existing position (same outcome) or place a first

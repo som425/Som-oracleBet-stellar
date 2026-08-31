@@ -60,7 +60,10 @@ export function toScValSymbol(v: string): xdr.ScVal {
 }
 
 export function toScValU32(v: number): xdr.ScVal {
-  return nativeToScVal(v, { type: "u32" });
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 0) {
+    throw new Error(`toScValU32: expected a non-negative integer, got ${String(v)}`);
+  }
+  return xdr.ScVal.scvU32(v);
 }
 
 export function toScValU64(v: bigint): xdr.ScVal {

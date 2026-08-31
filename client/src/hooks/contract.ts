@@ -517,6 +517,13 @@ export async function placeBetTx(
   outcome: number,
   amount: number // stroops
 ): Promise<string> {
+  if (
+    typeof outcome !== "number" ||
+    !Number.isInteger(outcome) ||
+    outcome < 0
+  ) {
+    throw new Error("Please select an outcome before placing a bet");
+  }
   return buildTxXdr(
     "place_bet",
     [
