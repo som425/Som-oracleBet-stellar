@@ -1,5 +1,39 @@
 # Discoveries / Lessons
 
+## 2026-08-31 — "Bets not placing" = contract deployed but never initialized (CCZ5T...)
+
+**Symptom:** UI showed the app but bets would not place; contract calls failed with
+`HostError: Error(WasmVm, InvalidAction)` / `VM call trapped: UnreachableCodeReached`.
+
+**Root cause:** the frontend's `NEXT_PUBLIC_CONTRACT_ADDRESS` was `CCZ5T...` — a deployment of
+the current full code (process_payout, get_is_claimed, get_outcome_pool) that was **never
+`initialize()`d**. On an uninitialized instance:
+- getters that read instance/persistent storage with `.unwrap()` (e.g. `get_config`,
+  `get_admin`, `get_user_bet`) panic → surfaced as `UnreachableCodeReached`.
+- getters that use `.unwrap_or(...)` (e.g. `get_paused` → false, `get_markets` → `[]`) return
+  defaults, hiding the fact the contract is uninitialized.
+- every state-changing call (`place_bet`, `create_market`, ...) calls `require_initialized`
+  → fails.
+
+**Distinguishing a broken contract from an uninitialized one:** check a `.unwrap()` getter
+vs a `.unwrap_or()` getter. If the `unwrap` one traps while the `unwrap_or` one works, it is
+almost certainly NOT initialized (not corrupt WASM). The current `get_config` needs the
+native XLM token contract (`stellar contract id asset --asset native` →
+`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`).
+
+**Fix applied on testnet:** `stellar contract invoke --id CCZ5T... --source-account dev --network testnet -- initialize --admin <dev> --oracle GC5ZKD5Z... --config '{"platform_fee_bps":250,"min_bet":"100000","max_bet":"10000000000","bet_cooldown_secs":0,"token":"CDLZFC3..."}'`.
+Verified end-to-end: `create_market` (returned id 1) and `place_bet` (XLM transfer +
+`bet_placed` event) both succeed now.
+
+**Client hardening:** `fetchUserBet` now treats the bindings' error-result shape (`{error:...}`)
+for a "no bet" as `null` (was returning a malformed Bet with `undefined` fields). This prevents
+`user.outcome === undefined` from being serialized to `SCV_VOID`, which traps `place_bet`.
+
+**Note:** the OLD contract `CBX2ZCAC...6FBC` (previous deployment) does NOT contain
+`get_is_claimed`, `get_outcome_pool`, `process_payout`, or `get_relayer`, and its `Config` has
+no `token` field. Calling those newer methods there returns "trying to invoke non-existent
+contract function". `CCZ5T...` (current code, now initialized) is the correct contract.
+
 ## 2026-08-31 — Multiple bets per user per market (OracleBet)
 
 **Goal:** a user can place MULTIPLE bets on the same market before it closes, all
