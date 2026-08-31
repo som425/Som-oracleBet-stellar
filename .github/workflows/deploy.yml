@@ -1,0 +1,92 @@
+name: Deploy to Testnet
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        default: "testnet"
+        type: choice
+        options:
+          - testnet
+          - mainnet
+
+env:
+  SOROBAN_RPC_URL: https://soroban-testnet.stellar.org
+  SOROBAN_NETWORK_PASSPHRASE: "Test SDF Network ; September 2015"
+
+jobs:
+  deploy:
+    name: Deploy Contract
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install Stellar CLI
+        run: |
+          curl -sSf https://soroban.stellar.org/install.sh | sh
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Build WASM
+        working-directory: contract
+        run: stellar contract build
+
+      - name: Deploy to testnet
+        if: inputs.environment == 'testnet'
+        working-directory: contract
+        env:
+          DEPLOYER_SECRET: ${{ secrets.DEPLOYER_SECRET }}
+        run: |
+          echo "$DEPLOYER_SECRET" | stellar keys add deployer --fund --network testnet
+          CONTRACT_ID=$(stellar contract deploy \
+            --wasm target/wasm32v1-none/release/hello_world.wasm \
+            --source-account deployer \
+            --network testnet)
+          echo "CONTRACT_ID=$CONTRACT_ID" >> $GITHUB_OUTPUT
+          echo "Deployed contract: $CONTRACT_ID"
+
+      - name: Deploy to mainnet
+        if: inputs.environment == 'mainnet'
+        working-directory: contract
+        env:
+          DEPLOYER_SECRET: ${{ secrets.DEPLOYER_MAINNET_SECRET }}
+        run: |
+          echo "$DEPLOYER_SECRET" | stellar keys add deployer --network mainnet
+          CONTRACT_ID=$(stellar contract deploy \
+            --wasm target/wasm32v1-none/release/hello_world.wasm \
+            --source-account deployer \
+            --network mainnet)
+          echo "CONTRACT_ID=$CONTRACT_ID" >> $GITHUB_OUTPUT
+          echo "Deployed contract: $CONTRACT_ID"
+
+      - name: Initialize contract
+        env:
+          ADMIN_ADDRESS: ${{ secrets.ADMIN_ADDRESS }}
+          ORACLE_ADDRESS: ${{ secrets.ORACLE_ADDRESS }}
+        run: |
+          stellar contract invoke \
+            --id ${{ steps.deploy.outputs.CONTRACT_ID }} \
+            --source-account deployer \
+            --network testnet \
+            -- initialize \
+            --admin "$ADMIN_ADDRESS" \
+            --oracle "$ORACLE_ADDRESS" \
+            --config '{"platform_fee_bps": 250, "min_bet": 1000000, "max_bet": 1000000000, "bet_cooldown_secs": 0}'
+
+      - name: Generate TypeScript bindings
+        if: inputs.environment == 'testnet'
+        run: |
+          stellar contract bindings typescript \
+            --network testnet \
+            --contract-id ${{ steps.deploy.outputs.CONTRACT_ID }} \
+            --output-dir client/packages/contract
+
+      - name: Output contract address
+        run: echo "Contract deployed at: ${{ steps.deploy.outputs.CONTRACT_ID }}"
