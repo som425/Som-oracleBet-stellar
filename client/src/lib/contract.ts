@@ -72,12 +72,24 @@ export async function fetchUserBet(user: string, marketId: number): Promise<Bet 
   try {
     const client = getContractClient();
     const tx = await client.get_user_bet({ user, market_id: marketId });
-    const b = tx.result;
+    const b = tx.result as
+      | { user: string; market_id: number; outcome: number; amount: bigint }
+      | { error?: unknown };
+    // When the user has no bet, the contract panics with InvalidMarket and the
+    // binding surfaces the error as a result object ({"error":{...}}) rather than
+    // throwing. Treat that, or any missing-field result, as "no bet" -> null.
+    if (
+      !b ||
+      "error" in b ||
+      typeof (b as { user?: unknown }).user !== "string"
+    ) {
+      return null;
+    }
     return {
-      user: b.user,
-      market_id: b.market_id,
-      outcome: b.outcome,
-      amount: Number(b.amount),
+      user: (b as { user: string }).user,
+      market_id: (b as { market_id: number }).market_id,
+      outcome: (b as { outcome: number }).outcome,
+      amount: Number((b as { amount: bigint }).amount),
     };
   } catch {
     return null;

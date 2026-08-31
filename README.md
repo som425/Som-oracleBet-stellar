@@ -70,8 +70,9 @@ contract/
 
 > **Current on-chain deployment (testnet):** `CCZ5TI5VTS36QTZ57X2FLQCGDNTGDD3WUSI7WK7LDZAMOU6TNIJAIEBZ`
 >
-> After deploy, the contract **must still be `initialize`d** before the app can create
-> markets or place bets. You can view the live contract on the
+> This is the current full-featured contract (process_payout, get_is_claimed,
+> get_outcome_pool, multi-bet aggregation) and is **initialized** on testnet.
+> View it on the
 > [testnet explorer](https://stellar.expert/explorer/testnet/contract/CCZ5TI5VTS36QTZ57X2FLQCGDNTGDD3WUSI7WK7LDZAMOU6TNIJAIEBZ).
 
 > **Betting rules:** `min_bet <= amount <= max_bet` is enforced **per transaction** (not as a
