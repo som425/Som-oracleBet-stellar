@@ -1,15 +1,30 @@
-# OracleBet
+# 🎲 OracleBet — Stellar Soroban Prediction Market
+
+[![CI](https://github.com/som425/Som-oracleBet-stellar/actions/workflows/ci.yml/badge.svg)](https://github.com/som425/Som-oracleBet-stellar/actions)
+![Soroban SDK](https://img.shields.io/badge/soroban--sdk-v25-purple)
+![License](https://img.shields.io/badge/license-MIT-blue)
 
 A **prediction-market dApp** built on the Stellar Soroban smart-contract platform.
 
-Users create markets with multiple predicted outcomes, place bets with XLM on the outcome
-they think will happen, and — once an oracle resolves the market — claim winnings. Admin
-functions let the deployment owner configure fees, pause the platform, and manage the oracle.
+Users **create markets** with multiple predicted outcomes, **place bets** with XLM on the
+outcome they think will happen, and — once an oracle **resolves** the market — **claim winnings**.
+Admin functions let the deployment owner configure fees, pause the platform, and manage the
+oracle and relayer.
 
 The project has two halves:
 
 - **`contract/`** — the Soroban smart contract (Rust, `soroban-sdk` v25)
-- **`client/`** — a Next.js frontend that talks to the deployed contract via Freighter wallet
+- **`client/`** — a Next.js frontend that talks to the deployed contract via the Freighter wallet
+
+## ✨ Features
+
+- **Multiple-outcome markets** — any number of outcomes per market, with per-outcome pools
+- **XLM-native betting** — no separate token contract required
+- **Aggregated positions** — repeated bets on the same market accumulate into one payout
+- **Idempotent payouts** — a server-side relayer can pay out safely without ever double-paying
+- **Pausable platform** — admin can halt betting during incidents
+- **Configurable fees** — platform fee sets as basis points
+- **Oracle-driven resolution** — external oracle designates the winning outcome
 
 ---
 
@@ -54,7 +69,10 @@ contract/
 | `configure_oracle_contract(admin, ...)` | admin | Set an external oracle contract |
 
 > **Current on-chain deployment (testnet):** `CCZ5TI5VTS36QTZ57X2FLQCGDNTGDD3WUSI7WK7LDZAMOU6TNIJAIEBZ`
-> (after deploy, it must still be `initialize`d before the app can create markets / bet).
+>
+> After deploy, the contract **must still be `initialize`d** before the app can create
+> markets or place bets. You can view the live contract on the
+> [testnet explorer](https://stellar.expert/explorer/testnet/contract/CCZ5TI5VTS36QTZ57X2FLQCGDNTGDD3WUSI7WK7LDZAMOU6TNIJAIEBZ).
 
 > **Betting rules:** `min_bet <= amount <= max_bet` is enforced **per transaction** (not as a
 > cumulative cap). A user may place many bets on the same market **before** `closes_at`;
@@ -111,11 +129,12 @@ Freighter wallet and the generated TypeScript bindings.
 client/
 ├── src/
 │   ├── app/                 # layout, page, global styles
-│   ├── components/          # UI (market cards, create market, bets, login, …)
+│   ├── components/          # market cards, create market, bets, portfolio, wallet UI, …
 │   ├── hooks/contract.ts    # wallet + contract helpers
-│   ├── lib/                 # wallet, contract client, config, utils
+│   ├── lib/                 # wallet, contract client, config, utils, payout math
 │   └── types/contract.ts    # shared TS types for contract data
 ├── packages/contract/       # GENERATED typed client from the deployed contract
+├── workers/payout.ts        # relayer-style idempotent payout worker
 └── package.json
 ```
 
@@ -160,10 +179,46 @@ cd client && bun install
 | `generate-bindings.sh <ADDR> [net]` | Regenerate TS bindings for a deployed contract |
 | `test-all.sh` | Run contract tests, frontend tests, typecheck, and build |
 
+## Testing
+
+The project ships with a thorough automated test suite:
+
+| Layer | Tooling | Location |
+| --- | --- | --- |
+| Contract unit tests | `cargo test` + snapshot testing | `contract/contracts/contract/src/test.rs`, `test_snapshots/` |
+| Frontend hooks/components | Jest + React Testing Library | `client/src/__tests__/` |
+| Payout math | Jest property/edge-case tests | `client/src/__tests__/payout.test.ts` |
+
+Key contract scenarios covered: full A/B winner vs. loser flow, aggregated multi-bet positions
+with single payout, double-payout prevention, relayer idempotency, pause/unpause, time-locked
+betting, and fee logic.
+
+Run everything with a single command:
+
+```bash
+bash scripts/test-all.sh
+```
+
 ## CI/CD (`.github/workflows/`)
 
 - **`ci.yml`** — on push/PR to `main`: contract tests + WASM build, frontend lint/typecheck/build/test, and a lightweight contract audit.
 - **`deploy.yml`** — manual workflow dispatch to deploy to testnet or mainnet, then regenerate bindings.
+
+## Getting started (end-to-end)
+
+```bash
+# 1. Build & test the contract
+cd contract
+cargo test
+
+# 2. Deploy + initialize + generate bindings (interactive)
+bash ../scripts/deploy.sh testnet
+
+# 3. Run the client
+cd ../client
+bun install
+bun run dev
+```
 
 ## Architecture notes
 
