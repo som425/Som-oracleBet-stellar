@@ -6,6 +6,12 @@
 
 A **prediction-market dApp** built on the Stellar Soroban smart-contract platform.
 
+## 🎥 Demo Video
+
+Watch the full OracleBet demo here:
+
+👉 [Watch Demo Video on Google Drive](https://drive.google.com/file/d/19pQOxX5smpesjdPq7zUlyJSHQYgA8wvh/view?usp=sharing)
+
 Users **create markets** with multiple predicted outcomes, **place bets** with XLM on the
 outcome they think will happen, and — once an oracle **resolves** the market — **claim winnings**.
 Admin functions let the deployment owner configure fees, pause the platform, and manage the
