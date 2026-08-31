@@ -103,7 +103,16 @@ export async function signAndSendTransaction(xdr: string): Promise<string> {
 
     // sendTransaction returns ERROR if the network rejected the tx outright
     if (result.status === "ERROR") {
-      throw new Error("Transaction failed to submit");
+      console.error("[v0] Stellar transaction submission failed", result);
+      const details = [
+        result.status,
+        "errorResult" in result && result.errorResult,
+        "errorResultXdr" in result && result.errorResultXdr,
+      ]
+        .filter(Boolean)
+        .map(String)
+        .join("; ");
+      throw new Error(`Transaction failed to submit${details ? `: ${details}` : ""}`);
     }
 
     // Poll for confirmation (max 30 seconds)

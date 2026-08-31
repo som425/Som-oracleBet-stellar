@@ -102,10 +102,22 @@ export function useWallet() {
 
 /* ---------------------------------- Core ----------------------------------- */
 
-function buildTransaction(sourcePk: string, method: string, args: xdr.ScVal[]) {
-  const source = new Account(sourcePk, "0");
+async function buildTransaction(
+  server: rpc.Server,
+  sourcePk: string,
+  method: string,
+  args: xdr.ScVal[]
+) {
+  let account: Account;
+  try {
+    account = await server.getAccount(sourcePk);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Unable to load wallet account: ${message}`);
+  }
+
   const contract = new Contract(CONTRACT_ADDRESS);
-  return new TransactionBuilder(source, {
+  return new TransactionBuilder(account, {
     fee: "100",
     networkPassphrase: NETWORK_PASSPHRASE,
   })
@@ -122,9 +134,12 @@ export async function readContract<T = unknown>(
   if (!CONTRACT_ADDRESS) throw new Error("Contract is not configured");
   const server = new rpc.Server(RPC_URL);
   const sourcePk = caller ?? StrKey.encodeEd25519PublicKey(new Uint8Array(32));
-  const tx = buildTransaction(sourcePk, method, args);
+  const tx = await buildTransaction(server, sourcePk, method, args);
   const sim = await server.simulateTransaction(tx);
-  if ("error" in sim) throw new Error(sim.error);
+  if ("error" in sim) {
+    console.error("[v0] Contract read simulation failed", { method, error: sim.error });
+    throw new Error(`Simulation failed: ${String(sim.error)}`);
+  }
   if (!sim.result) throw new Error("Simulation returned no result");
   return scValToNative(sim.result.retval) as T;
 }
@@ -134,9 +149,12 @@ export async function readContract<T = unknown>(
 async function buildTxXdr(method: string, args: xdr.ScVal[], caller: string): Promise<string> {
   if (!CONTRACT_ADDRESS) throw new Error("Contract is not configured");
   const server = new rpc.Server(RPC_URL);
-  const tx = buildTransaction(caller, method, args);
+  const tx = await buildTransaction(server, caller, method, args);
   const sim = await server.simulateTransaction(tx);
-  if ("error" in sim) throw new Error(typeof sim.error === "string" ? sim.error : "Simulation failed");
+  if ("error" in sim) {
+    console.error("[v0] Contract transaction simulation failed", { method, error: sim.error });
+    throw new Error(`Simulation failed: ${String(sim.error)}`);
+  }
   if (!sim.result) throw new Error("Simulation returned no result");
   const assembled = rpc.assembleTransaction(tx, sim).build();
   return assembled.toXDR();
