@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Account,
   Contract,
@@ -14,7 +14,7 @@ import {
   getAddress,
   requestAccess,
 } from "@stellar/freighter-api";
-import { toScValString, toScValU32, toScValU64, toScValI128, toScValAddress, toScValBool } from "@/lib/utils";
+import { toScValString, toScValU32, toScValU64, toScValI128, toScValAddress } from "@/lib/utils";
 import type { Bet, Config, ContractEvent, Market, TransactionState, LoadingState } from "@/types/contract";
 import { checkFreighterConnection, signAndSendTransaction } from "@/lib/wallet";
 import {
@@ -65,6 +65,7 @@ export function useWallet() {
   const [state, setState] = useState<LoadingState>("idle");
   const [address, setAddress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const initializedRef = useRef(false);
 
   const connect = useCallback(async () => {
     setState("loading");
@@ -90,7 +91,10 @@ export function useWallet() {
   }, []);
 
   useEffect(() => {
-    connect();
+    if (!initializedRef.current) {
+      connect();
+      initializedRef.current = true;
+    }
   }, [connect]);
 
   return { state, address, error, connect, disconnect };
@@ -184,6 +188,7 @@ export function useMarkets() {
   const [markets, setMarkets] = useState<Market[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const initializedRef = useRef(false);
 
   const refetch = useCallback(async () => {
     setLoading(true);
@@ -199,7 +204,10 @@ export function useMarkets() {
   }, []);
 
   useEffect(() => {
-    refetch();
+    if (!initializedRef.current) {
+      refetch();
+      initializedRef.current = true;
+    }
   }, [refetch]);
 
   return { markets, loading, error, refetch };
@@ -209,6 +217,7 @@ export function useMarket(marketId: number | null) {
   const [market, setMarket] = useState<Market | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const initializedRef = useRef(false);
 
   const refetch = useCallback(async () => {
     if (marketId === null) return;
@@ -225,7 +234,10 @@ export function useMarket(marketId: number | null) {
   }, [marketId]);
 
   useEffect(() => {
-    refetch();
+    if (!initializedRef.current) {
+      refetch();
+      initializedRef.current = true;
+    }
   }, [refetch]);
 
   return { market, loading, error, refetch };
